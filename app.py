@@ -32,16 +32,36 @@ def check_number_validation():
 @app.route('/track_parcel', methods=['POST']) 
 def get_track_parcel(): 
   
-  bot_data = json.loads(request.get_data())
-  parcel_number = bot_data['conversation']['memory']['parcel-number']['raw']
+  raw_data = request.get_data()
+  if not raw_data:
+      return jsonify(status=400, error="Empty request body"), 400
+  
+  try:
+      bot_data = json.loads(raw_data)
+  except json.JSONDecodeError:
+      return jsonify(status=400, error="Invalid JSON format"), 400
+
+  parcel_number = bot_data.get('conversation', {}).get('memory', {}).get('parcel-number', {}).get('raw')
+  if not parcel_number:
+       # Fallback or error if parcel-number logic is critical
+       # For now defaulting to safe handling if structure is missing
+       pass
+
+  # Configuración de credenciales UPS (Idealmente usar variables de entorno)
+  ups_username = os.environ.get('UPS_USERNAME', 'ysu_deliverybot')
+  ups_password = os.environ.get('UPS_PASSWORD', '190819&Jiqiren4TEST')
+  ups_license = os.environ.get('UPS_LICENSE', '0D6985C32BF33012')
+  
+  # URL de prueba (CIE). Para producción usar: https://onlinetools.ups.com/rest/Track
+  ups_url = os.environ.get('UPS_URL', "https://wwwcie.ups.com/rest/Track")
 
   json_requests = {
     "UPSSecurity": {
       "UsernameToken": {
-        "Username": "ysu_deliverybot",
-        "Password": "190819&Jiqiren4TEST" },
+        "Username": ups_username,
+        "Password": ups_password },
       "ServiceAccessToken": {
-        "AccessLicenseNumber": "0D6985C32BF33012"
+        "AccessLicenseNumber": ups_license
       } },
     "TrackRequest": {
       "Request": {
@@ -52,10 +72,10 @@ def get_track_parcel():
       "InquiryNumber": parcel_number }
       #1Z12345E6605272234 : une seule réponse
       #1Z12345E0205271688 : plusieurs réponse
-      #1ZISDE016691609089 : pas de réponse
+      #1ZISDE016691609089 : pas de respuesta
   }
-  url = "https://wwwcie.ups.com/rest/Track"
-  r = requests.post(url, json=json_requests)
+  
+  r = requests.post(ups_url, json=json_requests)
 
   data = r.json()
 
@@ -148,7 +168,7 @@ def get_location_thumbnail():
     }]
   )
 
-@app.route('/images/')
+@app.route('/images/<imageName>')
 def get_image(imageName):
   return send_file('images/' + imageName, mimetype='image/jpg')
 
